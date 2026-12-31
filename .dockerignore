@@ -1,0 +1,9 @@
+**
+!package*.json
+!frontend/
+!frontend/src/
+!frontend/src/**
+!frontend/index.html
+!frontend/vite.config.js
+!backend/
+!backend/*.js

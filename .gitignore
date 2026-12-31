@@ -1,0 +1,11 @@
+node_modules/
+frontend/dist/
+.env
+backups/
+*.log
+.DS_Store
+SlipBook-demo.html
+
+.mysql.env
+.env.*
+*.sql.gz

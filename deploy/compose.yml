@@ -1,0 +1,32 @@
+name: slipbook
+services:
+  app:
+    build: ..
+    init: true
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      TZ: Asia/Bangkok
+      DB_HOST: mysql-twiniiz
+      DB_PASSWORD: ${DB_PASSWORD:?Run init-env.sh}
+      OWNER_PASSWORD: ${OWNER_PASSWORD:?Run init-env.sh}
+    ports: ["127.0.0.1:8087:4017"]
+    networks: [default, database]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:4017/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
+networks:
+  database:
+    external: true
+    name: slipbook-database
