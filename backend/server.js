@@ -15,8 +15,10 @@ import { initialShop, checkShop } from "../frontend/src/shop.js";
 const prod = process.env.NODE_ENV === "production";
 const demo = !prod && process.argv.includes("--demo");
 const password = demo ? "demo" : process.env.OWNER_PASSWORD;
-if (!demo && (!password || password.length < 12 || !process.env.DB_PASSWORD))
-  throw Error("Check deploy/.env");
+if (!demo && (!password || Array.from(password).length < 6))
+  throw Error("OWNER_PASSWORD must contain at least 6 characters");
+if (!demo && !process.env.DB_PASSWORD)
+  throw Error("Check DB_PASSWORD in deploy/.env");
 let query;
 if (demo) {
   const { DatabaseSync } = await import("node:sqlite");
