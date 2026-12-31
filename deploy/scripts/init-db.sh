@@ -1,4 +1,5 @@
 #!/bin/sh
+# Local development only. The VPS uses the db service in deploy/compose.yml.
 set -eu
 cd "$(dirname "$0")/../.."
 . ./deploy/.env

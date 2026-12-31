@@ -1,5 +1,26 @@
 name: slipbook
 services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: slipbook
+      MYSQL_USER: slipbook
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Run init-env.sh}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Run init-env.sh}
+      TZ: Asia/Bangkok
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci", "--default-time-zone=+00:00"]
+    volumes: ["mysql-data:/var/lib/mysql"]
+    networks: [database]
+    healthcheck:
+      test: ["CMD-SHELL", 'MYSQL_PWD="$$MYSQL_PASSWORD" mysql -h127.0.0.1 -uslipbook slipbook -e "SELECT 1" >/dev/null']
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    logging: &logging
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
   app:
     build: ..
     init: true
@@ -7,11 +28,13 @@ services:
     environment:
       NODE_ENV: production
       TZ: Asia/Bangkok
-      DB_HOST: mysql-twiniiz
+      DB_HOST: db
       DB_PASSWORD: ${DB_PASSWORD:?Run init-env.sh}
       OWNER_PASSWORD: ${OWNER_PASSWORD:?Run init-env.sh}
     ports: ["127.0.0.1:8087:4017"]
-    networks: [default, database]
+    networks: [application, database]
+    depends_on:
+      db: {condition: service_healthy}
     healthcheck:
       test:
         [
@@ -23,10 +46,10 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
-    logging:
-      driver: json-file
-      options: { max-size: 10m, max-file: "3" }
+    logging: *logging
 networks:
+  application:
   database:
-    external: true
-    name: slipbook-database
+    internal: true
+volumes:
+  mysql-data:

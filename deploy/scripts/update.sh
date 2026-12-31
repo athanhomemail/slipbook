@@ -14,6 +14,6 @@ sh deploy/scripts/backup.sh
 git pull --ff-only origin main
 sh deploy/scripts/compose.sh config -q
 sh deploy/scripts/compose.sh build app
-sh deploy/scripts/compose.sh up -d --no-build --wait app
+sh deploy/scripts/compose.sh up -d --no-build --no-deps --wait app
 curl -fsS http://127.0.0.1:8087/api/health
 printf '\nSlipBook updated to %s. Check https://slipbook.twiniiz.com\n' "$(git rev-parse --short HEAD)"

@@ -2,7 +2,7 @@
 # First installation only. Regular updates use update.sh.
 set -eu
 cd "$(dirname "$0")/../.."
-case "${1:-}" in ''|--create-mysql) ;; *) echo 'Usage: deploy.sh [--create-mysql]' >&2; exit 1;; esac
+[ "$#" -eq 0 ] || { echo 'Usage: sh deploy/scripts/deploy.sh' >&2; exit 1; }
 docker info >/dev/null
 docker compose version >/dev/null
 command -v curl >/dev/null
@@ -14,16 +14,13 @@ if [ -n "$ports$mapped$project" ]; then
   echo 'Port 8087 or Compose project slipbook in use. For an installed site run update.sh.' >&2
   exit 1
 fi
-if [ "${1:-}" = --create-mysql ]; then
-  sh deploy/scripts/create-mysql.sh
-elif [ "$(docker inspect -f '{{.State.Running}}' mysql-twiniiz 2>/dev/null || true)" != true ]; then
-  echo 'mysql-twiniiz is not running. Check docker ps -a. Use --create-mysql only if absent.' >&2
+if docker volume inspect slipbook_mysql-data >/dev/null 2>&1 || [ -e deploy/.mysql.env ]; then
+  echo 'Existing storage or legacy deployment found. Check data before installing.' >&2
   exit 1
 fi
 sh deploy/scripts/init-env.sh
 sh deploy/scripts/compose.sh config -q
 sh deploy/scripts/compose.sh build app
-sh deploy/scripts/init-db.sh
-sh deploy/scripts/compose.sh up -d --no-build --wait app
+sh deploy/scripts/compose.sh up -d --no-build --wait db app
 curl -fsS http://127.0.0.1:8087/api/health
 printf '\nSlipBook is ready locally. Configure Nginx and TLS before signing in.\n'

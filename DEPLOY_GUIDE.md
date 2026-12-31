@@ -14,7 +14,8 @@ sudo nginx -t
 sudo nginx -T 2>/dev/null | grep -E 'server_name|sites-enabled|proxy_pass'
 sudo certbot plugins
 curl -IsS https://keelek.kuayrai.com/ | head -1
-curl -IsS https://kruhub.twiniiz.com/ | head -1
+# ตรวจเฉพาะเมื่อเปิดใช้งาน KruHub
+# curl -IsS https://kruhub.twiniiz.com/ | head -1
 ```
 
 จดสถานะเดิมไว้ ตรวจว่าพอร์ต 8087 ว่าง เว็บเดิมทำงาน มี RAM และพื้นที่พอสำหรับ build และสำหรับ MySQL เพิ่มถ้าต้องสร้างใหม่ ถ้า Nginx อยู่ใน Docker หรือใช้ reverse proxy ตัวอื่น ให้หยุดก่อนรัน site.sh เพราะ 127.0.0.1 ในคอนเทนเนอร์ไม่ใช่โฮสต์
@@ -28,35 +29,43 @@ getent ahostsv4 slipbook.twiniiz.com
 ## 2. Clone ครั้งแรกหลังมีโค้ดบน main
 
 ```sh
-sudo mkdir -p /opt
-cd /opt
+sudo mkdir -p /srv/apps
+cd /srv/apps
 sudo mkdir slipbook && sudo chown "$(id -u):$(id -g)" slipbook
-git clone --branch main https://github.com/athanhomemail/slipbook.git /opt/slipbook
-cd /opt/slipbook
+git clone --branch main https://github.com/athanhomemail/slipbook.git /srv/apps/slipbook
+cd /srv/apps/slipbook
 ```
 
-ถ้ามี /opt/slipbook แล้วตรวจของเดิมก่อน อย่าเขียนทับ ถ้า repo เป็น private ให้ตั้ง GitHub deploy key แบบอ่านอย่างเดียว แล้วเปลี่ยน URL ในคำสั่ง clone เป็น git@github.com:athanhomemail/slipbook.git เพื่อใช้ git pull ต่อได้ ห้ามใส่ token ลง URL
+ถ้ามี /srv/apps/slipbook แล้วตรวจของเดิมก่อน อย่าเขียนทับ ถ้า repo เป็น private ให้ตั้ง GitHub deploy key แบบอ่านอย่างเดียว แล้วเปลี่ยน URL ในคำสั่ง clone เป็น git@github.com:athanhomemail/slipbook.git เพื่อใช้ git pull ต่อได้ ห้ามใส่ token ลง URL
 
-## 3. ติดตั้งครั้งเดียว เลือกเพียงหนึ่งกรณี
+## 3. ติดตั้งครั้งแรก
 
-- มี mysql-twiniiz ทำงานแล้วและเป็น MySQL 8 ที่มี MYSQL_ROOT_PASSWORD ในคอนเทนเนอร์ ใช้ `sh deploy/scripts/deploy.sh`
-- ถ้ามีแค่ mysql-kuayrai หรือไม่มี mysql-twiniiz ทั้งใน docker ps -a และไม่มี volume slipbook-mysql-data ให้ใช้ `sh deploy/scripts/deploy.sh --create-mysql` เพื่อสร้าง MySQL 8.4 ใหม่ชื่อ mysql-twiniiz บน network slipbook-database พร้อม volume slipbook-mysql-data โดยไม่เปิดพอร์ต MySQL ออกมาบน VPS
-- ถ้ามี mysql-twiniiz ที่หยุดทำงานอยู่ ให้ตรวจเจ้าของและสาเหตุก่อน ห้ามสร้างใหม่ทับของเดิม
+VPS ใช้ Compose project ชื่อ slipbook มี MySQL 8.4 ใน slipbook-db-1 และเว็บพร้อม API ใน slipbook-app-1 ใช้ volume slipbook_mysql-data และ network ภายใน slipbook_database แยกจาก KruHub และ Keelek ไม่เปิดพอร์ต MySQL บนโฮสต์ ส่วน mysql-twiniiz และ init-db.sh ใช้สำหรับพัฒนาในเครื่องเท่านั้น
 
-สคริปต์ตรวจพอร์ตและ Compose project สร้าง deploy/.env ด้วยรหัสสุ่ม สร้างฐาน slipbook และผู้ใช้ slipbook ที่มีสิทธิ์เฉพาะฐานนี้ เพิ่ม network สำหรับเชื่อมแอป ไม่แตะ mysql-kuayrai แอปสร้างตาราง entries และ shop_settings อัตโนมัติ ไม่มีการใส่ข้อมูลเดโมในฐานจริง ถ้าเคยมีฐานหรือบัญชีชื่อนี้แต่รหัสไม่ตรง สคริปต์จะหยุด
+หาก clone ไว้ก่อนเปลี่ยนระบบฐานข้อมูลและยังไม่เคยติดตั้ง ให้ดึง main ล่าสุดก่อน หากเคยใส่ข้อมูลใน MySQL ภายนอกแล้ว ให้สำรองและวางแผนย้ายข้อมูลก่อน สคริปต์ไม่คัดลอกข้อมูลเดิมอัตโนมัติ
 
 ```sh
-curl -fsS http://127.0.0.1:8087/api/health
-sh deploy/scripts/compose.sh ps
-docker exec mysql-twiniiz sh -ec 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot slipbook -e "SHOW TABLES"'
+cd /srv/apps/slipbook
+git pull --ff-only origin main
+sh deploy/scripts/deploy.sh
 ```
 
-เก็บ deploy/.env และ deploy/.mysql.env (กรณีสร้าง MySQL ใหม่) แยกอย่างปลอดภัย ไฟล์เหล่านี้ไม่อยู่ใน Git อย่าลบหรือสร้างใหม่เมื่ออัปเดต ถ้าต้องการเปลี่ยนรหัสเจ้าของ ตั้ง OWNER_PASSWORD แบบสุ่มอย่างน้อย 12 ตัว เช่นใช้ openssl rand -hex 16 แล้วรัน update.sh การเปลี่ยน DB_PASSWORD ในไฟล์อย่างเดียวไม่เปลี่ยนรหัส MySQL
+สคริปต์ตรวจพอร์ตและชื่อโครงการ สร้าง deploy/.env ด้วยรหัสสุ่ม จากนั้น build แอปก่อนเริ่ม MySQL เมื่อเริ่มครั้งแรก MySQL สร้างฐานและผู้ใช้ slipbook แอปเริ่มเมื่อเชื่อมฐานได้แล้วและสร้างตาราง entries กับ shop_settings เอง
+
+```sh
+sh deploy/scripts/compose.sh ps
+sh deploy/scripts/compose.sh exec -T db sh -ec 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -uslipbook slipbook -e "SHOW TABLES"'
+curl -fsS http://127.0.0.1:8087/api/health
+docker stats --no-stream
+free -h
+```
+
+เก็บ deploy/.env แยกอย่างปลอดภัย ไฟล์นี้ไม่อยู่ใน Git อย่าลบหรือสร้างใหม่เมื่ออัปเดต ถ้าต้องการเปลี่ยนรหัสเจ้าของ ตั้ง OWNER_PASSWORD แบบสุ่มอย่างน้อย 12 ตัว เช่นใช้ openssl rand -hex 16 แล้วรัน update.sh การเปลี่ยน DB_PASSWORD หรือ MYSQL_ROOT_PASSWORD ในไฟล์อย่างเดียวไม่เปลี่ยนรหัส MySQL
 
 ## 4. เปิด HTTPS ครั้งแรกหลัง DNS ตรง
 
 ```sh
-cd /opt/slipbook
+cd /srv/apps/slipbook
 sudo sh deploy/scripts/site.sh
 ```
 
@@ -65,7 +74,8 @@ sudo sh deploy/scripts/site.sh
 ```sh
 curl -fsS https://slipbook.twiniiz.com/api/health
 curl -IsS https://keelek.kuayrai.com/ | head -1
-curl -IsS https://kruhub.twiniiz.com/ | head -1
+# ตรวจเฉพาะเมื่อเปิดใช้งาน KruHub
+# curl -IsS https://kruhub.twiniiz.com/ | head -1
 grep '^OWNER_PASSWORD=' deploy/.env
 ```
 
@@ -76,7 +86,7 @@ grep '^OWNER_PASSWORD=' deploy/.env
 หลัง push โค้ดจากเครื่องพัฒนาขึ้น main แล้ว รันบน VPS เพียงคำสั่งเดียว
 
 ```sh
-cd /opt/slipbook && sh deploy/scripts/update.sh
+cd /srv/apps/slipbook && sh deploy/scripts/update.sh
 ```
 
 สำรองเฉพาะ slipbook พร้อมสลิปก่อน git pull --ff-only จาก origin main จากนั้น build และ up เฉพาะ app ใน Compose project slipbook พร้อมตรวจ health โดยไม่รัน init-db หรือ site ซ้ำ SlipBook อาจหยุดชั่วคราวช่วงแทนที่คอนเทนเนอร์ ถ้า build ล้มเหลว ยังไม่สั่งแทนที่ตัวเดิม ถ้า health ไม่ผ่านหลังแทนที่ ระบบไม่ rollback เอง ให้ตรวจ log
@@ -86,6 +96,8 @@ sh deploy/scripts/compose.sh logs --tail=100 app
 sh deploy/scripts/backup.sh
 ```
 
-แนะนำตั้ง cron สำรองทุกวัน เช่น `30 22 * * * cd /opt/slipbook && sh deploy/scripts/backup.sh` ตามเวลา VPS เก็บสำเนาเข้ารหัสนอก VPS ตรวจพื้นที่ว่างและทดสอบกู้คืนในฐานแยก ไฟล์ backups ไม่ถูกลบอัตโนมัติ
+แนะนำตั้ง cron สำรองทุกวัน เช่น `30 22 * * * cd /srv/apps/slipbook && sh deploy/scripts/backup.sh` ตามเวลา VPS เก็บสำเนาเข้ารหัสนอก VPS ตรวจพื้นที่ว่างและทดสอบกู้คืนในฐานแยก ไฟล์ backups ไม่ถูกลบอัตโนมัติ
 
 หากต้องหยุดเฉพาะ SlipBook ใช้ `sh deploy/scripts/compose.sh stop app` ห้ามใช้ docker system prune, down -v หรือรีสตาร์ต Docker ทั้งเครื่องในการอัปเดต
+
+หยุดทั้งแอปและฐาน SlipBook ชั่วคราวด้วย `sh deploy/scripts/compose.sh stop -t 60` เปิดกลับด้วย `sh deploy/scripts/compose.sh start --wait`
