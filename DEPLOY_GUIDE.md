@@ -69,7 +69,16 @@ cd /srv/apps/slipbook
 sudo sh deploy/scripts/site.sh
 ```
 
-สคริปต์สร้างไฟล์ใหม่สำหรับ slipbook.twiniiz.com เท่านั้น ตรวจ nginx -t ก่อน reload และขอใบรับรองเฉพาะชื่อนี้ ตอบคำถาม Certbot ใน Terminal ถ้าขอใบรับรองไม่ผ่าน ให้ตรวจ DNS, IPv6, firewall และแก้ปัญหาก่อนรันเฉพาะ `sudo certbot --nginx --cert-name slipbook.twiniiz.com -d slipbook.twiniiz.com --redirect` โดยไม่ลงแอปใหม่
+สคริปต์ตรวจ nginx -t แล้ว reload และรอให้ HTTP ของ SlipBook ตอบ 200 พร้อม {"ok":true} ก่อนขอใบรับรองเฉพาะชื่อนี้ ถ้าเคยเจอ 404 ก่อนถึง Certbot ให้ git pull --ff-only origin main แล้วรัน site.sh ซ้ำได้เมื่อไฟล์และลิงก์ยังตรงกับต้นฉบับ หากไฟล์ถูกแก้ไข สคริปต์จะไม่เขียนทับ ถ้ายังเจอ 404 ให้ตรวจไฟล์และผลลัพธ์ต่อไปนี้ก่อนขอใบรับรอง
+
+```sh
+ls -l /etc/nginx/sites-enabled/slipbook.twiniiz.com
+cat /etc/nginx/sites-available/slipbook.twiniiz.com
+curl --noproxy '*' -i --resolve slipbook.twiniiz.com:80:127.0.0.1 http://slipbook.twiniiz.com/api/health
+nginx -T 2>&1 | grep -E 'conflicting server name|slipbook[.]twiniiz[.]com|127[.]0[.]0[.]1:8087'
+```
+
+หาก HTTP ผ่านแต่ Certbot ขอใบรับรองไม่สำเร็จ ให้ตรวจ DNS, IPv6, firewall และข้อความจาก Certbot ก่อนลองใหม่ ห้ามปิดการตรวจใบรับรองเพื่อเข้าสู่ระบบ
 
 ```sh
 curl -fsS https://slipbook.twiniiz.com/api/health
